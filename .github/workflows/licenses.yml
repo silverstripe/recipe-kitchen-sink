@@ -24,6 +24,7 @@ jobs:
 
     env:
       SPDX_ALLOWED_DELIMITED: 'MIT;MIT-0;ISC;0BSD;BSD-2-Clause;BSD-3-Clause;Apache-2.0;Python-2.0;CC0-1.0;CC-BY-3.0;CC-BY-4.0;Public Domain;Unlicense'
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
 
     steps:
       - name: Checkout code
@@ -66,6 +67,15 @@ jobs:
             $j->config->{"preferred-install"}->{"cwp/*"} = "source";
             $j->config->{"preferred-install"}->{"tractorcow/*"} = "source";
             $j->config->{"preferred-install"}->{"*"} = "dist";
+            # Do not block installing packages with security advisories, as this installs dev branches
+            # of release lines that may have unfixed medium or low advisories
+            if (empty($j->config->policy)) {
+              $j->config->policy = new stdClass();
+            }
+            if (empty($j->config->policy->advisories)) {
+              $j->config->policy->advisories = new stdClass();
+            }
+            $j->config->policy->advisories->block = false;
             file_put_contents("composer.json", json_encode($j, JSON_PRETTY_PRINT + JSON_UNESCAPED_SLASHES));
           '
 
@@ -156,10 +166,12 @@ jobs:
             fi
             nvm install
             nvm use
-            if [[ -z $(which yarn) ]]; then
-              npm install -g yarn;
+            # Use corepack so that the yarn version in the "packageManager" field of package.json is used
+            if [[ -z $(which corepack) ]]; then
+              npm install -g corepack
             fi
-            yarn install --network-concurrency 1
+            corepack enable
+            YARN_NETWORK_CONCURRENCY=1 yarn install
             DEPS=$(jq -r '.dependencies' package.json)
             if [[ $DEPS == "null" ]] || [[ $DEPS == "{}" ]]; then
               echo "No non-dev dependencies found in $DIR"
