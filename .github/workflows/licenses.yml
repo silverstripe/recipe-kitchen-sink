@@ -66,6 +66,15 @@ jobs:
             $j->config->{"preferred-install"}->{"cwp/*"} = "source";
             $j->config->{"preferred-install"}->{"tractorcow/*"} = "source";
             $j->config->{"preferred-install"}->{"*"} = "dist";
+            # Do not block installing packages with security advisories, as this installs dev branches
+            # of release lines that may have unfixed medium or low advisories
+            if (empty($j->config->policy)) {
+              $j->config->policy = new stdClass();
+            }
+            if (empty($j->config->policy->advisories)) {
+              $j->config->policy->advisories = new stdClass();
+            }
+            $j->config->policy->advisories->block = false;
             file_put_contents("composer.json", json_encode($j, JSON_PRETTY_PRINT + JSON_UNESCAPED_SLASHES));
           '
 
